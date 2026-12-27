@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Burgundy Rose & Bloom Point-Lines</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#eef6ff}
+  canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer;opacity:0;visibility:hidden;transition:opacity .45s ease}
+  canvas#gl.visible{opacity:1;visibility:visible}
+
+  /* Realistic 3D Birthday Cake Stage for RS1208 */
+  #cake-stage{
+    position:fixed;inset:0;z-index:2;
+    display:none;align-items:center;justify-content:center;
+    background:
+      radial-gradient(circle at 50% 22%,rgba(255,212,175,0.16),transparent 42%),
+      radial-gradient(circle at 50% 62%,rgba(128,28,54,0.22),transparent 58%),
+      radial-gradient(circle at 50% 88%,rgba(16,12,18,0.96),#040306 82%);
+    opacity:0;transition:opacity .55s ease;
+  }
+  #cake-stage.visible{display:flex;opacity:1}
+
+  #cake-canvas-wrap{
+    position:relative;width:100%;height:100%;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  #cake-canvas-wrap canvas{display:block;width:100%;height:100%}
+
+  .cake-prompt{
+    position:fixed;bottom:34px;left:50%;transform:translateX(-50%) translateY(10px);
+    z-index:4;pointer-events:none;
+    padding:9px 22px;border-radius:999px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:.78rem;letter-spacing:.22em;text-transform:uppercase;
+    color:rgba(255,232,238,0.88);
+    background:rgba(22,10,16,0.72);
+    border:1px solid rgba(255,180,196,0.30);
+    box-shadow:0 10px 34px rgba(0,0,0,0.78);
+    opacity:0;transition:opacity .7s ease,transform .7s ease;
+  }
+  #cake-stage.ready .cake-prompt{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* Modern 3D Lock overlay */
+  #lock-screen{
+    position:fixed;inset:0;z-index:20;
+    display:none;align-items:center;justify-content:center;padding:20px;
+    background:radial-gradient(circle at 50% 40%,rgba(16,32,56,0.92),rgba(0,0,0,0.98));
+    backdrop-filter:blur(12px);
+    transition:opacity .35s ease;
+  }
+  #lock-screen.open{display:flex}
+  .lock-card{
+    width:min(400px,100%);padding:24px 26px 28px;border-radius:24px;
+    background:rgba(10,16,26,0.88);border:1px solid rgba(150,210,255,0.24);
+    box-shadow:0 26px 90px rgba(0,0,0,0.82),inset 0 1px 0 rgba(255,255,255,0.09);
+    text-align:center;
+  }
+  .lock-card.shake{animation:shake .34s ease}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    22%{transform:translateX(-8px)}
+    45%{transform:translateX(8px)}
+    68%{transform:translateX(-5px)}
+    85%{transform:translateX(5px)}
+  }
+
+  #lock-3d{
+    width:235px;height:235px;margin:0 auto 14px;border-radius:50%;
+    position:relative;overflow:hidden;
+  }
+  #lock-3d canvas{display:block;width:100%;height:100%}
+
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;
+    font-family:system-ui,-apple-system,sans-serif;font-size:.76rem;
+    letter-spacing:.15em;text-transform:uppercase;color:rgba(195,226,255,0.82);
+  }
+  .status-dot{
+    width:8px;height:8px;border-radius:50%;background:#7ec8ff;
+    box-shadow:0 0 12px #7ec8ff;transition:background .3s ease,box-shadow .3s ease;
+  }
+  #lock-screen.unlocked .status-dot{background:#5effc2;box-shadow:0 0 16px #5effc2}
+  #lock-screen.error .status-dot{background:#ff6b8b;box-shadow:0 0 16px #ff6b8b}
+
+  .code-row{display:flex;flex-direction:column;align-items:center;margin-bottom:14px}
+  #code-input{
+    width:100%;max-width:235px;padding:12px 14px;border-radius:12px;
+    border:1px solid rgba(165,215,255,0.28);background:rgba(4,9,16,0.75);
+    color:#fff;font-family:system-ui,-apple-system,sans-serif;
+    font-size:1.2rem;letter-spacing:.32em;text-align:center;outline:none;
+    transition:border-color .25s ease,box-shadow .25s ease;
+  }
+  #code-input:focus{border-color:#8fd0ff;box-shadow:0 0 0 3px rgba(143,208,255,0.16)}
+
+  .btn-row{display:flex;gap:10px;justify-content:center}
+  .btn{
+    padding:10px 20px;border-radius:12px;border:1px solid rgba(165,215,255,0.32);
+    background:linear-gradient(180deg,rgba(125,185,255,0.28),rgba(70,125,205,0.16));
+    color:#fff;font-family:system-ui,-apple-system,sans-serif;font-size:.92rem;
+    letter-spacing:.04em;cursor:pointer;transition:transform .15s ease,background .2s ease;
+    white-space:nowrap;
+  }
+  .btn:hover{background:linear-gradient(180deg,rgba(145,202,255,0.4),rgba(80,140,225,0.25))}
+  .btn:active{transform:scale(.97)}
+  .btn-ghost{background:rgba(12,18,28,0.68)}
+  #lock-error{
+    min-height:20px;margin-top:10px;font-family:system-ui,-apple-system,sans-serif;
+    font-size:.82rem;color:#ff9bb3;
+  }
+
+  /* Top bar after unlock */
+  #hud{
+    position:fixed;top:16px;right:16px;z-index:10;display:none;gap:10px;
+  }
+  #hud.visible{display:flex}
+
+  /* Letter modal */
+  #letter-modal{
+    position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;
+    padding:20px;background:rgba(0,0,0,0.64);backdrop-filter:blur(7px);
+  }
+  #letter-modal.open{display:flex}
+  .letter-frame{
+    position:relative;width:min(580px,100%);height:84dvh;max-height:84dvh;
+    box-sizing:border-box;
+    display:flex;flex-direction:column;
+    border-radius:18px;overflow:hidden;
+    border:1px solid rgba(185,220,255,0.25);
+    box-shadow:0 24px 70px rgba(0,0,0,0.78);
+    background:rgba(12,18,28,0.93);
+  }
+  /* RS1208: full-bleed photo shifted right + fireworks */
+  .letter-frame.photo-1208{
+    background:rgba(12,18,28,0.93);
+    border-color:rgba(255,155,110,0.28);
+    box-shadow:0 28px 90px rgba(0,0,0,0.92);
+  }
+  .letter-frame.photo-1210{
+    background:#080d16;
+    border-color:rgba(165,205,245,0.30);
+  }
+  .letter-bg{
+    position:absolute;inset:-4% -12%;z-index:0;opacity:0;
+    background:right center / cover no-repeat;
+    transform:translateX(8%);
+    transition:opacity .3s ease;pointer-events:none;
+  }
+  .letter-bg::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(rgba(10,16,26,0.70),rgba(10,16,26,0.84));
+  }
+  .letter-frame.photo-1208 .letter-bg,
+  .letter-frame.photo-1210 .letter-bg{opacity:1}
+  .letter-frame.photo-1208 .letter-bg{
+    inset:0;
+    width:100%;
+    height:100%;
+    transform:none;
+    background:75% center / cover no-repeat;
+  }
+  .letter-frame.photo-1208 .letter-bg::after{
+    background:linear-gradient(180deg,rgba(10,14,22,0.52),rgba(10,14,22,0.72));
+  }
+  .letter-frame.photo-1210 .letter-bg{
+    inset:0;
+    width:100%;
+    height:100%;
+    transform:none;
+    background:center / cover no-repeat;
+  }
+  .letter-frame.photo-1210 .letter-bg::after{
+    background:linear-gradient(180deg,rgba(8,13,22,0.48),rgba(10,16,28,0.68));
+  }
+
+  /* Fire works canvas inside letter frame */
+  #letter-fireworks{
+    position:absolute;inset:0;z-index:1;width:100%;height:100%;
+    pointer-events:none;display:none;
+  }
+  .letter-frame.photo-1208 #letter-fireworks{display:block}
+
+  .letter-paper{
+    position:relative;z-index:2;flex:1 1 auto;min-height:0;overflow-y:auto;
+    padding:30px 28px 18px;line-height:1.78;
+  }
+  .letter-frame.photo-1208 .letter-paper{padding:26px 28px 18px}
+  .letter-paper h2{margin:0 0 16px;font-size:1.25rem;font-weight:600;letter-spacing:.02em}
+  .letter-paper h2:empty{display:none;margin:0}
+  .letter-paper p{margin:0 0 14px;color:rgba(235,245,255,0.94);font-size:.98rem}
+  .photo-status{
+    display:none;margin:0 0 14px;padding:8px 12px;border-radius:10px;
+    font-family:system-ui,-apple-system,sans-serif;font-size:.8rem;
+    color:#ffd2dc;background:rgba(70,18,32,0.72);border:1px solid rgba(255,155,179,0.35);
+  }
+  .photo-status.visible{display:block}
+  #photo-picker{
+    display:none;margin:0 0 14px;font-family:system-ui,-apple-system,sans-serif;
+    font-size:.82rem;color:rgba(220,238,255,0.9);
+  }
+  #photo-picker.visible{display:block}
+  .letter-actions{
+    position:relative;z-index:3;flex-shrink:0;
+    display:flex;justify-content:flex-end;gap:10px;
+    padding:14px 28px max(18px,env(safe-area-inset-bottom));
+    background:rgba(10,16,26,0.95);
+    border-top:1px solid rgba(185,220,255,0.16);
+  }
+  .letter-frame.photo-1208 .letter-actions{
+    background:rgba(10,14,22,0.86);
+    backdrop-filter:blur(6px);
+    border-top-color:rgba(255,255,255,0.14);
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<section id="cake-stage" aria-label="Birthday cake greeting">
+  <div id="cake-canvas-wrap" role="button" tabindex="0" aria-label="Click the birthday cake to open letter"></div>
+  <div class="cake-prompt">Click the cake to open</div>
+</section>
+
+<div id="hud">
+  <button class="btn btn-ghost" id="open-letter" type="button">Read Letter</button>
+  <button class="btn btn-ghost" id="lock-again" type="button">Lock</button>
+</div>
+
+<div id="lock-screen" aria-modal="true" role="dialog">
+  <form class="lock-card" id="lock-card">
+    <div id="lock-3d" aria-hidden="true"></div>
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span id="lock-status-text">Vault Locked</span>
+    </div>
+    <div class="code-row">
+      <input id="code-input" type="password" inputmode="text" maxlength="10" autocomplete="off" placeholder="••••••" required>
+    </div>
+    <div class="btn-row">
+      <button class="btn" type="submit">Unlock</button>
+    </div>
+    <div id="lock-error" aria-live="polite"></div>
+  </form>
+</div>
+
+<div id="letter-modal" role="dialog" aria-modal="true" aria-labelledby="letter-title">
+  <div class="letter-frame" id="letter-frame">
+    <div class="letter-bg" id="letter-bg" aria-hidden="true"></div>
+    <canvas id="letter-fireworks" aria-hidden="true"></canvas>
+    <article class="letter-paper" id="letter-paper">
+      <h2 id="letter-title"></h2>
+      <div class="photo-status" id="photo-status"></div>
+      <input id="photo-picker" type="file" accept="image/jpeg,.jpeg,.jpg">
+      <div id="letter-body"></div>
+    </article>
+    <div class="letter-actions">
+      <button class="btn" id="finish-reading" type="button">Finish Reading</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+    }
+  }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const PHOTO_1208_CANDIDATES = [
+  './bunny-1208.jpeg',
+  './bunny-1208.JPEG',
+  './bunny-1208.jpeg.jpeg',
+  './images/bunny-1208.jpeg'
+];
+
+const PHOTO_1210_CANDIDATES = [
+  './bunny-1210.jpeg',
+  './bunny-1210.JPEG',
+  './bunny-1210.jpeg.jpeg',
+  './images/bunny-1210.jpeg'
+];
+
+const LETTERS = {
+  'RS1208': {
+    heading: 'HAPPY BIRTHDAY MY BESTIE 🥳🎂❤️',
+    paragraphs: [
+      'First of all, I WISH YOU THE HAPPIEST BIRTHDAY EVERRRR!! 🥹❤️ May this new chapter of your life bring you endless happiness, success, peace, love and everything you\'ve ever wished forrr!! ✨ You deserve all the good things in this worlddd!! ♡',
+      'I really don\'t know where to start, but I want you to know how IMPORTANT you are to me. 🫂❤️ From the beginning until now, we\'ve been through so many things. There were misunderstandings, difficult moments and times when things weren\'t easy between us. I know I wasn\'t the best person at the beginning, and sometimes I was toxic, rude and hurt you without even thinking about how you felt. I\'m genuinely sorry for every time I made you upset, hurt you or made you feel unwanted. 🥺💔 I never wanted to make you feel that way.',
+      'I know you had to face so many difficulties because of our friendship, especially with everything that happened at school and after O/Ls. Sometimes I feel guilty because you had to go through all that. You had 1000 reasons to leave, but you still chose to stay. 😭❤️ I don\'t think you understand how much that means to me. Thank you for being patient with me, understanding me and not giving up on our friendship. 🫶🏻♾️',
+      '𝐘𝐎𝐔 𝐁𝐄𝐂𝐀𝐌𝐄 𝐒𝐎𝐌𝐄𝐎𝐍𝐄 𝐖𝐇𝐎 𝐅𝐄𝐄𝐋𝐒 𝐋𝐈𝐊𝐄 𝐇𝐎𝐌𝐄 𝐓𝐎 𝐌𝐄. 🏡❤️ You\'re not just my best friend; you\'re like family, like a sister. When things were difficult for me, especially when I was struggling with family matters and everything felt mentally difficult, you were there. You listened to me, supported me and stayed even when I wasn\'t at my best. I\'ll always be grateful for that. 🥹🫂💗',
+      'And remember those three days when things weren\'t the same between us? Somehow, after that, we became even more comfortable than before. Those three days mean a lot to me because they showed me how much our friendship matters. 🥺❤️',
+      '𝐈\'𝐋𝐋 𝐍𝐄𝐕𝐄𝐑 𝐅𝐎𝐑𝐆𝐄𝐓 𝟏𝟖𝐓𝐇 𝐉𝐔𝐍𝐄 𝟐𝟎𝟐𝟔. 📅❤️ That day will always have a special place in my heart. There are so many little memories with you that I wish I could experience again. Even though our friendship hasn\'t been that long, you\'ve become such an important part of my life. 🐰💞',
+      'I know things aren\'t the same now. We can\'t always meet, talk or spend time together like before. I\'m sorry that I can\'t be physically there for you or support you whenever you need me. 🥺 But I genuinely hope you know that 𝐃𝐈𝐒𝐓𝐀𝐍𝐂𝐄 𝐖𝐎𝐍\'𝐓 𝐂𝐇𝐀𝐍𝐆𝐄 𝐖𝐇𝐀𝐓 𝐎𝐔𝐑 𝐅𝐑𝐈𝐄𝐍𝐃𝐒𝐇𝐈𝐏 𝐌𝐄𝐀𝐍𝐒 𝐓𝐎 𝐌𝐄. 🌍❤️ I trust you, and I hope you trust me too. No matter how busy life gets or how far apart we are, I hope we never lose this bond. ♾️🫶🏻',
+      '𝐀𝐍𝐃 𝐎𝐍𝐄 𝐌𝐎𝐑𝐄 𝐓𝐇𝐈𝐍𝐆𝐆𝐆!! 🥺❤️',
+      'PLEASE NEVER HIDE YOUR PROBLEMS FROM ME, OKAYYY?? I know you sometimes hide what you\'re going through, keep everything to yourself and manage it all with a smile. 🥲 I know you\'ve always chosen to share your happiness with me, but I WANT YOU TO SHARE YOUR PAIN TOO. You don\'t have to show me only the happy side of your life. I want to be someone you can talk to when things aren\'t okay too. ❤️‍🩹 A friendship isn\'t only about sharing happy moments; it\'s about being there for each other through the difficult ones as well. You don\'t always have to pretend everything is fine or handle everything alone. Even if I can\'t solve your problems, I\'LL LISTEN TO YOU. 🫂 You can tell me what\'s bothering you without worrying about being judged. I WANT YOU TO SHARE BOTH YOUR PAIN AND HAPPINESS WITH ME, NOT JUST THE HAPPINESS. Please don\'t ever think your problems are a burden. YOU DESERVE TO BE HEARD TOO!! 🥹❤️',
+      '𝐈 𝐌𝐈𝐒𝐒 𝐘𝐎𝐔𝐔𝐔 𝐒𝐎 𝐌𝐔𝐂𝐇𝐇𝐇!! 😭❤️ Sometimes when I get an Instagram notification, I genuinely think it\'s you. Sometimes I even dream that you\'ve messaged me, wake up and check my phone. 📱🥲 I still go through our old chats, and so many little things remind me of you. I miss those days when we could talk freely without worrying about anything. 🥺🌷',
+      '𝐍𝐎𝐖 𝐋𝐄𝐓\'𝐒 𝐓𝐀𝐋𝐊 𝐀𝐁𝐎𝐔𝐓 𝐘𝐎𝐔𝐑 𝐅𝐔𝐓𝐔𝐑𝐄𝐄𝐄!! 😭💸❤️',
+      'I wish you achieve every single goal you\'ve ever dreamed of. ✨ I hope you become an 𝐀𝐈𝐑 𝐇𝐎𝐒𝐓𝐄𝐒𝐒 ✈️ if that\'s still what you want, or achieve whatever dream career makes you happy. I hope one day you buy your 𝐃𝐑𝐄𝐀𝐌 𝐁𝐌𝐖 🚘❤️, travel around the world 🌍✈️, visit beautiful places, experience new things and make unforgettable memories. 📸 I hope you make your family proud and give yourself a life you\'re genuinely happy with. 🏆❤️',
+      'I wish you GOOD HEALTH, CONFIDENCE, COURAGE, SUCCESS, ENDLESS OPPORTUNITIES, genuine people around you and a thousand reasons to smile!! 🌷✨ May you never lose your kind heart, your beautiful personality or the happiness that makes you who you are. I hope every year brings you closer to your dreams. And whenever life gets difficult, I hope you find the strength to keep going. ❤️‍🩹',
+      'Please take care of yourself, eat properly, get enough rest, enjoy your special day and don\'t forget that YOU DESERVE HAPPINESS TOO!! 🥹❤️ Never underestimate yourself. I\'m genuinely proud of you, and I hope you become everything you\'ve ever wanted to be. 🫶🏻',
+      '𝐎𝐍𝐂𝐄 𝐀𝐆𝐀𝐈𝐍𝐍𝐍, 𝐇𝐀𝐏𝐏𝐘𝐘𝐘 𝐁𝐈𝐑𝐓𝐇𝐃𝐀𝐘𝐘𝐘 𝐌𝐘 𝐁𝐄𝐒𝐓𝐈𝐄𝐄𝐄!! 🥳🎂🐰❤️🌷',
+      'Thank you for being Ruhani, thank you for being my 𝐁𝐔𝐍𝐍𝐘 🐰, and thank you for choosing to stay. I don\'t know what the future holds, but I really hope we keep making memories together. 🥹♾️',
+      '𝐄𝐍𝐉𝐎𝐘𝐘𝐘 𝐘𝐎𝐔𝐑 𝐃𝐀𝐘𝐘𝐘!! 🎂🎉❤️<br>𝐋𝐎𝐕𝐄 𝐘𝐎𝐔𝐔𝐔, 𝐁𝐄𝐒𝐓𝐈𝐄𝐄𝐄!! 🫶🏻🥹❤️'
+    ]
+  },
+  '1229': {
+    heading: 'HAPPY BIRTHDAY!! 🥳🎂❤️',
+    paragraphs: [
+      'Happy birthday! Wishing you endless joy, peace, and every dream coming true. ✨❤️'
+    ]
+  },
+  'RS1210': {
+    heading: '',
+    paragraphs: [
+      'The happiest day was when you said yes to becoming my forever through the chat. At first, I didn\'t believe it, not because I don\'t trust you, but because I just couldn\'t accept that you said yes to being my gf. And then, at school, in the ICT lab, you said yes in real life, I mean, face-to-face. ❤️',
+      'Idk how to explain that happiness because you were the one who became comfortable for me. Even though we had known each other for like one year, you were the most comfortable person in my life, even more than my own family. So, I wanted to be with you forever. The main reason is that I wasn\'t having gf feelings for you before, but after you said yes, I started getting gf feelings for you.',
+      'And then you took that back again because of parent issues. But during those days, your actions showed that you wanted to be forever, and it really troubled your head because you wanted to be forever but couldn\'t. Then you confirmed it again because it was really making trouble in your head. ❤️‍🩹',
+      'And the part I liked the most was our first kiss. Before giving it, your face was too cute, adorable and red. You weren\'t even able to talk. 😜❤️',
+      'The last day of school was another best day. I hugged you that day. I had given you a back hug before, but you gave me hugs on that day. It was so comfortable and one of the happiest moments and best memories. I also kissed you twice. One was when I hugged you from behind and kissed you in front of Thiseni. It was risky, but she didn\'t see. Then again, at the OL examination centre, I gave you one on the ground when there were many students around us, but nobody saw. 😉❤️',
+      'Even though you don\'t like, or rather hate, physical touch, you were so comfortable with me. 😅🫂',
+      'As I think, you also want to be forever, but you\'re not ready to accept it. I believe that if we stay together, we\'ll be able to solve the home problems after we start our careers, and we can be forever. Because, as BSFs, we were together through most of the difficult situations where every other BSF would have failed, but we didn\'t. So, I believe we can be forever too.',
+      'But we need patience, trust each other, be loyal, and the hardest part is that we should bear the problems together. ❤️',
+      'I believe you\'ll understand because I tried in many ways to forget all of this, but I can\'t. And ik you also want it. As I know, you\'ve also been scared for my life, like when I climbed that tree at school. So, I believe you also want to be forever.',
+      'Just think about it. I can\'t forget all of this, and I can\'t forget you. ❤️‍🩹🫂'
+    ]
+  }
+};
+
+function resolveCodeKey(raw) {
+  const cleaned = (raw || '').trim().toUpperCase();
+  if (Object.prototype.hasOwnProperty.call(LETTERS, cleaned)) return cleaned;
+  return null;
+}
+
+// --- Fire works inside RS1208 letter ---
+const fwCanvas = document.getElementById('letter-fireworks');
+const fwCtx = fwCanvas.getContext('2d');
+const sparks = [];
+let fwActive = false;
+let fwSpawnTimer = 0;
+
+function resizeFireworks() {
+  const rect = fwCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fwCanvas.width = Math.round(rect.width * dpr);
+  fwCanvas.height = Math.round(rect.height * dpr);
+  fwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function spawnFireworkBurst(cx, cy, count = 28) {
+  const palette = ['#ff5a26', '#ff9b3d', '#ffd36b', '#ff3b5c', '#fff0b8'];
+  for (let i = 0; i < count; i++) {
+    const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+    const spd = 1.2 + Math.random() * 3.4;
+    sparks.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 0.6,
+      life: 1,
+      decay: 0.015 + Math.random() * 0.018,
+      size: 1.5 + Math.random() * 2.4,
+      color: palette[(Math.random() * palette.length) | 0]
+    });
+  }
+}
+
+function spawnEmber(w, h) {
+  sparks.push({
+    x: Math.random() * w,
+    y: h + 6,
+    vx: (Math.random() - 0.5) * 0.9,
+    vy: -(1.2 + Math.random() * 2.4),
+    life: 1,
+    decay: 0.008 + Math.random() * 0.012,
+    size: 1.2 + Math.random() * 2.2,
+    color: Math.random() < 0.5 ? '#ff8b3d' : '#ffd269'
+  });
+}
+
+function triggerLetterFireworks() {
+  resizeFireworks();
+  const w = fwCanvas.clientWidth || 540;
+  const h = fwCanvas.clientHeight || 600;
+  sparks.length = 0;
+  spawnFireworkBurst(w * 0.25, h * 0.24, 26);
+  spawnFireworkBurst(w * 0.75, h * 0.28, 26);
+  spawnFireworkBurst(w * 0.5, h * 0.18, 32);
+  fwActive = true;
+}
+
+function stepFireworks() {
+  if (!fwActive) return;
+  const w = fwCanvas.clientWidth || 540;
+  const h = fwCanvas.clientHeight || 600;
+  fwCtx.clearRect(0, 0, w, h);
+
+  fwSpawnTimer++;
+  if (fwSpawnTimer % 5 === 0) spawnEmber(w, h);
+  if (fwSpawnTimer % 68 === 0) {
+    spawnFireworkBurst(w * (0.2 + Math.random() * 0.6), h * (0.16 + Math.random() * 0.34), 22);
+  }
+
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.025;
+    p.life -= p.decay;
+    if (p.life <= 0) {
+      sparks.splice(i, 1);
+      continue;
+    }
+    fwCtx.save();
+    fwCtx.globalAlpha = Math.max(0, p.life);
+    fwCtx.fillStyle = p.color;
+    fwCtx.shadowColor = p.color;
+    fwCtx.shadowBlur = 10;
+    fwCtx.beginPath();
+    fwCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    fwCtx.fill();
+    fwCtx.restore();
+  }
+}
+
+// --- Procedural Textures for Realistic Cake Frosting, Velvet Sponge & Drip ---
+function makeCakeTextures() {
+  let seed = 12082026;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  const bc = document.createElement('canvas');
+  bc.width = 512; bc.height = 512;
+  const bctx = bc.getContext('2d');
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 6500; i++) {
+    const x = rnd() * 512;
+    const y = rnd() * 512;
+    const r = 1.2 + rnd() * 4.5;
+    const v = Math.floor(96 + rnd() * 92);
+    bctx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+    bctx.beginPath();
+    bctx.arc(x, y, r, 0, Math.PI * 2);
+    bctx.fill();
+  }
+  const frostingBump = new THREE.CanvasTexture(bc);
+  frostingBump.wrapS = frostingBump.wrapT = THREE.RepeatWrapping;
+  frostingBump.repeat.set(4, 2);
+
+  const cc = document.createElement('canvas');
+  cc.width = 512; cc.height = 512;
+  const cctx = cc.getContext('2d');
+  const grad = cctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, '#f3d8df');
+  grad.addColorStop(0.28, '#e3b4c2');
+  grad.addColorStop(0.75, '#b8687e');
+  grad.addColorStop(1, '#7a2c44');
+  cctx.fillStyle = grad;
+  cctx.fillRect(0, 0, 512, 512);
+
+  for (let y = 0; y < 512; y += 8) {
+    const alpha = 0.06 + rnd() * 0.08;
+    cctx.fillStyle = y % 16 === 0 ? `rgba(255,244,247,${alpha})` : `rgba(88,18,38,${alpha})`;
+    cctx.fillRect(0, y, 512, 4);
+  }
+  const cakeMap = new THREE.CanvasTexture(cc);
+  cakeMap.wrapS = cakeMap.wrapT = THREE.RepeatWrapping;
+  cakeMap.repeat.set(2, 1);
+
+  return { cakeMap, frostingBump };
+}
+
+function makeDripGeometry(radius, height, count = 28) {
+  const segs = 96;
+  const topR = radius * 1.02;
+  const geo = new THREE.CylinderGeometry(topR, radius * 1.01, height, segs, 12, true);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ang = Math.atan2(z, x);
+    const hNorm = (y + height * 0.5) / height;
+
+    const dripWave =
+      Math.pow(Math.max(0, Math.sin(ang * count + 0.4)), 2.2) * 0.62 +
+      Math.pow(Math.max(0, Math.sin(ang * (count * 0.5) - 1.1)), 3.0) * 0.28;
+    const dripLen = height * (0.28 + dripWave * 0.68);
+    const newY = y < 0 ? Math.max(-height * 0.5, -height * 0.5 + (height - dripLen) * (1 - hNorm)) : y;
+    const bulge = y < 0 && Math.abs(newY - (-height * 0.5 + (height - dripLen))) < 0.08 ? 1.045 : 1.0;
+
+    pos.setXYZ(i, x * bulge, newY, z * bulge);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeSculptedRose(petalColor, centerColor, scale = 1) {
+  const group = new THREE.Group();
+  const petalMat = new THREE.MeshStandardMaterial({
+    color: petalColor, roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide
+  });
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: centerColor, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide
+  });
+
+  const layers = [
+    { count: 4, r: 0.07, h: 0.16, tilt: 0.22, w: 0.13, mat: coreMat },
+    { count: 6, r: 0.13, h: 0.20, tilt: 0.55, w: 0.18, mat: petalMat },
+    { count: 8, r: 0.20, h: 0.18, tilt: 0.92, w: 0.23, mat: petalMat },
+  ];
+
+  layers.forEach((layer, li) => {
+    for (let i = 0; i < layer.count; i++) {
+      const ang = (i / layer.count) * Math.PI * 2 + li * 0.45;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(Math.cos(ang) * layer.r * 0.7, layer.h * 0.55, Math.sin(ang) * layer.r * 0.7),
+        new THREE.Vector3(Math.cos(ang) * layer.r * 1.35, layer.h, Math.sin(ang) * layer.r * 1.35),
+      ]);
+      const pGeo = new THREE.TubeGeometry(curve, 10, layer.w * 0.42, 8, false);
+      pGeo.scale(1.15, 0.7, 1.15);
+      const mesh = new THREE.Mesh(pGeo, layer.mat);
+      mesh.rotation.y = -ang;
+      mesh.rotation.z = -layer.tilt * 0.35;
+      group.add(mesh);
+    }
+  });
+
+  group.scale.setScalar(scale);
+  return group;
+}
+
+// --- Realistic 3D Cake Stage (Three.js) ---
+const cakeStage = document.getElementById('cake-stage');
+const cakeWrap = document.getElementById('cake-canvas-wrap');
+
+const cakeScene = new THREE.Scene();
+cakeScene.fog = new THREE.FogExp2(0x090508, 0.065);
+
+const cakeCamera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 50);
+cakeCamera.position.set(0, 2.35, 7.2);
+cakeCamera.lookAt(0, 0.55, 0);
+
+const cakeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+cakeRenderer.setSize(window.innerWidth, window.innerHeight);
+cakeRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+cakeRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+cakeRenderer.toneMappingExposure = 1.22;
+cakeRenderer.shadowMap.enabled = true;
+cakeRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+cakeWrap.appendChild(cakeRenderer.domElement);
+
+cakeScene.add(new THREE.AmbientLight(0xffe6ec, 0.72));
+const warmKey = new THREE.DirectionalLight(0xfff1dc, 2.4);
+warmKey.position.set(4.5, 7.5, 5.2);
+warmKey.castShadow = true;
+warmKey.shadow.mapSize.set(1024, 1024);
+cakeScene.add(warmKey);
+
+const roseRim = new THREE.PointLight(0xd9385a, 2.8, 16);
+roseRim.position.set(-4.2, 2.0, 3.6);
+cakeScene.add(roseRim);
+
+const goldFill = new THREE.PointLight(0xffcf87, 1.8, 14);
+goldFill.position.set(3.4, 1.5, -3.5);
+cakeScene.add(goldFill);
+
+const { cakeMap, frostingBump } = makeCakeTextures();
+
+const cakeRoot = new THREE.Group();
+cakeRoot.scale.setScalar(0.01);
+cakeScene.add(cakeRoot);
+
+const standMat = new THREE.MeshStandardMaterial({ color: 0xd8c3b8, roughness: 0.25, metalness: 0.78 });
+const plateTop = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.22, 0.14, 64), standMat);
+plateTop.position.y = -1.18;
+plateTop.receiveShadow = true;
+cakeRoot.add(plateTop);
+
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, 0.55, 32), standMat);
+stem.position.y = -1.52;
+cakeRoot.add(stem);
+
+const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.28, 0.16, 48), standMat);
+baseFoot.position.y = -1.82;
+cakeRoot.add(baseFoot);
+
+const spongeMat = new THREE.MeshStandardMaterial({
+  map: cakeMap, bumpMap: frostingBump, bumpScale: 0.035, roughness: 0.64, metalness: 0.04
+});
+const ganacheMat = new THREE.MeshStandardMaterial({
+  color: 0x5d1126, roughness: 0.22, metalness: 0.08
+});
+const pearlMat = new THREE.MeshStandardMaterial({
+  color: 0xfff0f4, roughness: 0.18, metalness: 0.35
+});
+const goldMat = new THREE.MeshStandardMaterial({
+  color: 0xf0c46b, roughness: 0.26, metalness: 0.88
+});
+
+const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.86, 1.18, 64), spongeMat);
+tier1.position.y = -0.52;
+tier1.castShadow = true;
+tier1.receiveShadow = true;
+cakeRoot.add(tier1);
+
+const drip1 = new THREE.Mesh(makeDripGeometry(1.84, 0.42, 24), ganacheMat);
+drip1.position.y = -0.11;
+cakeRoot.add(drip1);
+
+for (let i = 0; i < 36; i++) {
+  const a = (i / 36) * Math.PI * 2;
+  const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), i % 6 === 0 ? goldMat : pearlMat);
+  pearl.position.set(Math.cos(a) * 1.85, -1.04, Math.sin(a) * 1.85);
+  cakeRoot.add(pearl);
+}
+
+const tier2 = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.28, 0.96, 64), spongeMat);
+tier2.position.y = 0.54;
+tier2.castShadow = true;
+tier2.receiveShadow = true;
+cakeRoot.add(tier2);
+
+const drip2 = new THREE.Mesh(makeDripGeometry(1.26, 0.36, 18), ganacheMat);
+drip2.position.y = 0.88;
+cakeRoot.add(drip2);
+
+const roseCoords = [
+  [-0.65, 1.12, 0.42, 0xb81d42, 0x5c081c, 1.05],
+  [0.62, 1.12, 0.45, 0xd83b60, 0x7c122c, 1.0],
+  [0.0, 1.14, -0.76, 0xa81639, 0x4d0617, 1.1],
+  [-0.78, 1.10, -0.42, 0xe87b96, 0x9b2c4b, 0.9],
+  [0.82, 1.10, -0.35, 0xf2d3db, 0xc27b8e, 0.88],
+];
+roseCoords.forEach(([x, y, z, pCol, cCol, s]) => {
+  const rose = makeSculptedRose(pCol, cCol, s);
+  rose.position.set(x, y, z);
+  cakeRoot.add(rose);
+});
+
+const candleMat = new THREE.MeshStandardMaterial({ color: 0xfff5f7, roughness: 0.35 });
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+const flames = [];
+const candleLight = new THREE.PointLight(0xffb85c, 2.2, 8);
+candleLight.position.set(0, 1.85, 0);
+cakeRoot.add(candleLight);
+
+const candleOffsets = [
+  [0, 1.36, 0],
+  [-0.36, 1.34, 0.16],
+  [0.36, 1.34, 0.12],
+];
+candleOffsets.forEach(([x, y, z], idx) => {
+  const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.62, 20), candleMat);
+  candle.position.set(x, y, z);
+  cakeRoot.add(candle);
+
+  const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 10, 24), goldMat);
+  stripe.rotation.x = Math.PI / 2;
+  stripe.position.set(x, y + 0.12, z);
+  cakeRoot.add(stripe);
+
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 16), flameMat);
+  flame.position.set(x, y + 0.43, z);
+  cakeRoot.add(flame);
+  flames.push({ mesh: flame, phase: idx * 1.4 });
+});
+
+// --- 3D Smart Vault Lock (Three.js) ---
+const lockMount = document.getElementById('lock-3d');
+const lockScene = new THREE.Scene();
+const lockCamera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
+lockCamera.position.set(0.55, 0.42, 6.8);
+lockCamera.lookAt(0, 0, 0);
+
+const lockRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+lockRenderer.setSize(235, 235);
+lockRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+lockRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+lockRenderer.toneMappingExposure = 1.15;
+lockMount.appendChild(lockRenderer.domElement);
+
+lockScene.add(new THREE.AmbientLight(0xdbeeff, 0.9));
+const lKey = new THREE.DirectionalLight(0xffffff, 2.6);
+lKey.position.set(5, 6, 7);
+lockScene.add(lKey);
+const lRim = new THREE.PointLight(0x6ec5ff, 4.2, 18);
+lRim.position.set(-4, -2.5, 4.5);
+lockScene.add(lRim);
+const lBack = new THREE.PointLight(0x9ee5ff, 2.4, 16);
+lBack.position.set(2, 3, -4);
+lockScene.add(lBack);
+
+const vaultGroup = new THREE.Group();
+lockScene.add(vaultGroup);
+
+const titaniumMat = new THREE.MeshStandardMaterial({ color: 0x263142, metalness: 0.92, roughness: 0.2 });
+const brushedSteelMat = new THREE.MeshStandardMaterial({ color: 0x8fa7c2, metalness: 0.95, roughness: 0.18 });
+const glassRingMat = new THREE.MeshPhysicalMaterial({
+  color: 0xb0e0ff, metalness: 0.15, roughness: 0.06,
+  transmission: 0.6, transparent: true, opacity: 0.88,
+  emissive: 0x1b74b8, emissiveIntensity: 0.45
+});
+const ledMat = new THREE.MeshStandardMaterial({ color: 0x73c7ff, emissive: 0x38a9ff, emissiveIntensity: 1.9, roughness: 0.18 });
+
+const backCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.92, 1.96, 0.55, 64), titaniumMat);
+backCollar.rotation.x = Math.PI / 2;
+backCollar.position.z = -0.35;
+vaultGroup.add(backCollar);
+
+const outerChassis = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.86, 0.72, 64), titaniumMat);
+outerChassis.rotation.x = Math.PI / 2;
+vaultGroup.add(outerChassis);
+
+const outerChamfer = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.075, 24, 72), brushedSteelMat);
+outerChamfer.position.z = 0.34;
+vaultGroup.add(outerChamfer);
+
+const bezelGroup = new THREE.Group();
+bezelGroup.position.z = 0.28;
+const bezelRing = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.13, 24, 72), glassRingMat);
+bezelGroup.add(bezelRing);
+
+for (let i = 0; i < 16; i++) {
+  const ang = (i / 16) * Math.PI * 2;
+  const lug = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.28, 0.46), brushedSteelMat);
+  lug.position.set(Math.cos(ang) * 1.66, Math.sin(ang) * 1.66, 0.08);
+  lug.rotation.z = ang;
+  bezelGroup.add(lug);
+}
+vaultGroup.add(bezelGroup);
+
+const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.24, 0.06, 20, 64, Math.PI * 1.72), ledMat);
+innerRing.position.z = 0.42;
+vaultGroup.add(innerRing);
+
+const bolts = [];
+for (let i = 0; i < 6; i++) {
+  const ang = (i / 6) * Math.PI * 2;
+  const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.15, 0.34), brushedSteelMat);
+  bolt.position.set(Math.cos(ang) * 0.96, Math.sin(ang) * 0.96, 0.34);
+  bolt.rotation.z = ang;
+  vaultGroup.add(bolt);
+  bolts.push({ mesh: bolt, ang });
+}
+
+const coreGroup = new THREE.Group();
+coreGroup.position.z = 0.46;
+const coreCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 1), ledMat);
+const coreCage = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.035, 14, 40), brushedSteelMat);
+coreCage.rotation.x = Math.PI / 3;
+coreGroup.add(coreCrystal, coreCage);
+vaultGroup.add(coreGroup);
+
+let lockState = 'locked';
+let lockAnimT = 0;
+
+function setLockVisualState(state) {
+  lockState = state;
+  lockAnimT = 0;
+  const screen = document.getElementById('lock-screen');
+  const statusText = document.getElementById('lock-status-text');
+  screen.classList.remove('unlocked', 'error');
+  if (state === 'unlocked') {
+    screen.classList.add('unlocked');
+    statusText.textContent = 'Access Granted';
+    ledMat.color.setHex(0x5effc2);
+    ledMat.emissive.setHex(0x18e09a);
+  } else if (state === 'error') {
+    screen.classList.add('error');
+    statusText.textContent = 'Denied';
+    ledMat.color.setHex(0xff6b8b);
+    ledMat.emissive.setHex(0xff2e63);
+  } else {
+    statusText.textContent = 'Vault Locked';
+    ledMat.color.setHex(0x73c7ff);
+    ledMat.emissive.setHex(0x38a9ff);
+  }
+}
+
+// --- WebGL Point-Lines Engine (used for 1229 & RS1210 flowers) ---
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+
+let _s = 20261229;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const LIGHT = norm([-0.35, 0.55, 0.78]);
+
+let PTS = [], HAIR = [], CONN = [], SNOW = [];
+let surfSamples = [];
+function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag); }
+
+function frame(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z); if (Math.hypot(...X) < 1e-3) X = [1, 0, 0]; X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+    dir: p => [X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+  };
+}
+
+function petalSurface(o) {
+  const N = 140, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
+  let r = 0.03 * o.L, z = 0;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, ph = o.phi0 + o.a1 * u + o.a2 * u * u * u;
+    R[i] = r; Zt[i] = z; PH[i] = ph;
+    r += Math.sin(ph) * o.L / N; z += Math.cos(ph) * o.L / N;
+  }
+  const ca = Math.cos(o.az), sa = Math.sin(o.az);
+  const width = u => o.W * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.78)), 0.72);
+  function pos(u, v) {
+    const uc = clamp(u, 0, 1), f = uc * N, i = Math.min(N - 1, f | 0), t = f - i;
+    const rr = R[i] + (R[i + 1] - R[i]) * t, zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t, ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+    const w = width(uc);
+    const nr = -Math.cos(ph), nz = Math.sin(ph);
+    const tw = o.tw * uc, ct = Math.cos(tw), st = Math.sin(tw);
+    const off = w * (-o.k * v * v
+      + o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.3) * v * v * smooth(0.15, 0.6, uc)
+      + o.ruf * 0.5 * Math.sin(uc * o.fr * 2.3 + o.ph * 2 - v * 2.0) * Math.abs(v) * v * v * uc
+      - 0.10 * Math.exp(-(v * v) / 0.02));
+    const sv = v * w;
+    const sideAmt = sv * ct - off * st, nAmt = sv * st + off * ct;
+    const rad = rr + nr * nAmt, zloc = zz + nz * nAmt, tang = sideAmt + o.bend * uc * uc * o.L;
+    return [ca * rad - sa * tang, sa * rad + ca * tang, zloc];
+  }
+  function inner(u) { const i = Math.round(clamp(u, 0, 1) * N), ph = PH[i]; return [-Math.cos(ph) * ca, -Math.cos(ph) * sa, Math.sin(ph)]; }
+  return { pos, width, inner };
+}
+
+const C = {
+  crimson: [0.82, 0.07, 0.27], pink: [0.95, 0.33, 0.52], pale: [1.0, 0.86, 0.91], deep: [0.46, 0.01, 0.14],
+  nectar: [0.90, 0.82, 0.22], backPink: [0.80, 0.42, 0.55], backGreen: [0.66, 0.70, 0.34],
+  roseDeep: [0.34, 0.01, 0.06], roseRed: [0.88, 0.06, 0.16], roseBright: [1.0, 0.24, 0.32],
+  roseCoralDeep: [0.78, 0.18, 0.16], roseCoralMid: [1.0, 0.48, 0.40], roseCoralBright: [1.0, 0.82, 0.76],
+  roseLightDeep: [0.86, 0.36, 0.52], roseLightMid: [1.0, 0.64, 0.76], roseLightBright: [1.0, 0.88, 0.94],
+  iceBlueA: [0.56, 0.85, 1.00], iceBlueB: [0.85, 0.96, 1.00], icePale: [0.97, 1.00, 1.00], iceDeep: [0.32, 0.62, 0.88],
+  goldA: [0.98, 0.72, 0.16], goldB: [1.0, 0.93, 0.54],
+  tulipDeep: [0.54, 0.08, 0.34], tulipMid: [0.96, 0.34, 0.62], tulipTip: [1.0, 0.84, 0.92],
+  tulipPeachDeep: [0.86, 0.34, 0.18], tulipPeachMid: [1.0, 0.66, 0.42], tulipPeachTip: [1.0, 0.92, 0.78],
+  leafD: [0.07, 0.13, 0.07], leafL: [0.24, 0.34, 0.20],
+  wrapDeep: [0.68, 0.76, 0.90], wrapLight: [0.92, 0.95, 1.00], wrapTrim: [1.0, 0.84, 0.88],
+};
+
+function addPetal(fr, o, mode, nPts, nHair, bloomExpand = 0, palette = 'default') {
+  const S = petalSurface(o);
+  const spots = [];
+  if (mode === 'lily') for (let i = 0; i < 110; i++)
+    spots.push([0.07 + 0.62 * Math.pow(rand(), 1.25), rnd(-0.8, 0.8), rnd(0.004, 0.011) * o.L]);
+  for (let i = 0; i < nPts; i++) {
+    const u = Math.pow(rand(), 0.85), v = rnd(-1, 1), av = Math.abs(v);
+    const P = S.pos(u, v), e = 0.004;
+    const Pu = S.pos(u + e, v), Pv = S.pos(u, v + e);
+    let nl = norm(cross([Pu[0] - P[0], Pu[1] - P[1], Pu[2] - P[2]], [Pv[0] - P[0], Pv[1] - P[1], Pv[2] - P[2]]));
+    const ni = S.inner(u); if (nl[0] * ni[0] + nl[1] * ni[1] + nl[2] * ni[2] < 0) nl = [-nl[0], -nl[1], -nl[2]];
+    let n = fr.dir(nl);
+    const W = fr.pt(P);
+    let front = n[2] > 0; if (!front) n = [-n[0], -n[1], -n[2]];
+    let c;
+    if (mode === 'leaf') {
+      c = mix3(C.leafD, C.leafL, 0.25 + 0.5 * rand() * u); if (av < 0.06) c = mix3(c, C.leafL, 0.6);
+    } else if (mode === 'rose') {
+      const rDeep = palette === 'lightRose' ? C.roseLightDeep : palette === 'coralRose' ? C.roseCoralDeep : C.roseDeep;
+      const rMid = palette === 'lightRose' ? C.roseLightMid : palette === 'coralRose' ? C.roseCoralMid : C.roseRed;
+      const rBright = palette === 'lightRose' ? C.roseLightBright : palette === 'coralRose' ? C.roseCoralBright : C.roseBright;
+      if (front) {
+        c = mix3(rDeep, rMid, clamp(u * 0.78 + (1 - av) * 0.22, 0, 1));
+        c = mix3(c, rBright, Math.max(smooth(0.76, 1.0, av), smooth(0.82, 1.0, u)) * 0.65);
+        c = mix3(c, C.pale, Math.max(smooth(0.90, 1.0, av), smooth(0.92, 1.0, u)) * 0.35);
+      } else {
+        c = mix3(rDeep, rMid, 0.52 * u);
+        c = mix3(c, C.pale, smooth(0.88, 1.0, av) * 0.28);
+      }
+    } else if (mode === 'tulip') {
+      const tDeep = palette === 'peach' ? C.tulipPeachDeep : C.tulipDeep;
+      const tMid = palette === 'peach' ? C.tulipPeachMid : C.tulipMid;
+      const tTip = palette === 'peach' ? C.tulipPeachTip : C.tulipTip;
+      if (front) {
+        c = mix3(tDeep, tMid, clamp(u * 0.85 + (1 - av) * 0.15, 0, 1));
+        c = mix3(c, tTip, Math.max(smooth(0.80, 1.0, u), smooth(0.86, 1.0, av)) * 0.55);
+      } else {
+        c = mix3(tDeep, tMid, 0.58 * u);
+        c = mix3(c, tTip, smooth(0.90, 1.0, u) * 0.35);
+      }
+    } else if (front) {
+      const baseA = palette === 'gold' ? C.goldA : palette === 'pink' ? [0.96, 0.30, 0.58] : palette === 'iceBlue' ? C.iceBlueA : C.crimson;
+      const baseB = palette === 'gold' ? C.goldB : palette === 'pink' ? [1.00, 0.62, 0.80] : palette === 'iceBlue' ? C.iceBlueB : C.pink;
+      const rimC = palette === 'gold' ? [1.0, 0.98, 0.82] : palette === 'iceBlue' ? C.icePale : C.pale;
+      c = mix3(baseA, baseB, smooth(0.25, 0.85, av));
+      if (av < 0.12 && u > 0.25) c = mix3(c, baseA, 0.35 * (1 - av / 0.12));
+      c = mix3(c, rimC, Math.max(smooth(0.8, 1.0, av), smooth(0.86, 1, u) * 0.55));
+      const nect = (1 - smooth(0.12, 0.5, u)) * (1 - smooth(0.08, 0.3 + 0.2 * (1 - u), av));
+      c = mix3(c, palette === 'pink' ? [1.0, 0.86, 0.92] : palette === 'iceBlue' ? [0.90, 0.98, 1.0] : C.nectar, nect);
+    } else {
+      const backA = palette === 'iceBlue' ? [0.58, 0.82, 0.98] : C.backPink;
+      const backB = palette === 'iceBlue' ? [0.42, 0.70, 0.90] : C.backGreen;
+      c = mix3(backA, backB, (1 - smooth(0.0, 0.35, av)) * 0.75);
+      c = mix3(c, palette === 'iceBlue' ? C.icePale : C.pale, smooth(0.8, 1, av) * 0.7);
+    }
+    if (mode === 'lily' && front) {
+      const w = S.width(u);
+      for (let s = 0; s < spots.length; s++) {
+        const sp = spots[s], du = (u - sp[0]) * o.L, dv = (v - sp[1]) * w;
+        if (du * du * 0.5 + dv * dv < sp[2] * sp[2]) { c = mix3(c, palette === 'iceBlue' ? C.iceDeep : C.deep, 0.9); break; }
+      }
+    }
+    const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+    let sh = (0.36 + 0.8 * diff) * (0.55 + 0.45 * smooth(0.0, 0.3, u)) * (0.84 + 0.3 * rand());
+    if (rand() < 0.04) sh *= 1.5;
+    c = [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)];
+    const openAmt = bloomExpand * Math.pow(u, 1.35);
+    const radialOut = fr.dir([Math.cos(o.az) * openAmt, Math.sin(o.az) * openAmt, -openAmt * 0.22]);
+    put(PTS, W, c, radialOut, rand(), 0);
+    if (i % 14 === 0) surfSamples.push(W);
+  }
+  for (let i = 0; i < nHair; i++) {
+    const u = 0.06 + 0.94 * Math.pow(rand(), 0.8), v = rand() < 0.5 ? -1 : 1;
+    const P = S.pos(u, v), Q = S.pos(Math.min(1.02, u + 0.03 * rnd(-1, 2)), v * 1.3);
+    let d = norm([Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]]);
+    d = norm([d[0] + rnd(-.45, .45), d[1] + rnd(-.45, .45), d[2] + rnd(-.45, .45)]);
+    const len = o.L * rnd(0.025, 0.075) * (rand() < 0.08 ? 2.2 : 1) * (mode === 'leaf' ? 0.6 : 1);
+    const W = fr.pt(P), V = fr.dir(d).map(x => x * len);
+    const base = mode === 'leaf' ? [0.45, 0.6, 0.3] : mode === 'rose' ? [0.98, 0.82, 0.88] : palette === 'iceBlue' ? [0.84, 0.96, 1.0] : [0.97, 0.8, 0.86];
+    const tip = mode === 'leaf' ? [0.7, 0.8, 0.55] : mode === 'rose' ? [1.0, 0.96, 0.98] : palette === 'iceBlue' ? [0.98, 1.0, 1.0] : [1, 0.95, 0.96];
+    const seed = rand();
+    put(HAIR, W, base, V, seed, 0); put(HAIR, W, tip, V, seed, 1);
+  }
+}
+
+function petalOpts(L, az, inner) {
+  return {
+    L: L * rnd(0.9, 1.06), W: L * (inner ? rnd(0.2, 0.235) : rnd(0.15, 0.18)), az,
+    phi0: rnd(0.7, 0.9), a1: rnd(0.9, 1.25), a2: rnd(1.2, 2.3),
+    tw: rnd(-1.0, 1.0), bend: rnd(-0.18, 0.18), k: rnd(0.22, 0.4),
+    ruf: rnd(0.16, 0.3), fr: rnd(16, 26), ph: rnd(0, TAU),
+  };
+}
+
+function roseBudPetalOpts(L, az, ringT, tight = false) {
+  const lenMul = tight ? 0.46 : 0.62;
+  const phiMul = tight ? 0.12 : 0.24;
+  return {
+    L: L * rnd(lenMul, lenMul + 0.14) * (0.70 + 0.30 * ringT),
+    W: L * rnd(0.26, 0.36) * (0.66 + 0.34 * ringT),
+    az,
+    phi0: rnd(phiMul, phiMul + 0.14) * (0.78 + 0.32 * ringT),
+    a1: rnd(0.28, 0.58) * (0.75 + 0.35 * ringT),
+    a2: rnd(0.35, 0.90) * ringT,
+    tw: rnd(-0.38, 0.38),
+    bend: rnd(-0.07, 0.07),
+    k: rnd(0.40, 0.58),
+    ruf: rnd(0.05, 0.12),
+    fr: rnd(9, 15),
+    ph: rnd(0, TAU),
+  };
+}
+
+function addRoseBud(center, axis, L, opts = {}) {
+  const fr = frame(center, axis);
+  const scale = opts.scale ?? 1.0;
+  const bloomExpand = (opts.bloomExpand ?? 0.06) * scale;
+  const palette = opts.palette || 'rose';
+  const tight = !!opts.tight;
+  const rings = tight
+    ? [
+        { count: 3, pts: Math.round(2400 * scale), hair: Math.round(70 * scale), t: 0.15 },
+        { count: 4, pts: Math.round(3000 * scale), hair: Math.round(90 * scale), t: 0.55 },
+      ]
+    : [
+        { count: 3, pts: Math.round(3200 * scale), hair: Math.round(110 * scale), t: 0.2 },
+        { count: 5, pts: Math.round(4200 * scale), hair: Math.round(160 * scale), t: 0.6 },
+        { count: 6, pts: Math.round(5000 * scale), hair: Math.round(210 * scale), t: 1.0 },
+      ];
+  rings.forEach((ring, ri) => {
+    const base = ri * 0.85 + rnd(-0.12, 0.12);
+    for (let i = 0; i < ring.count; i++) {
+      const az = base + (i / ring.count) * TAU + rnd(-0.06, 0.06);
+      addPetal(fr, roseBudPetalOpts(L, az, ring.t, tight), 'rose', ring.pts, ring.hair, bloomExpand * ring.t, palette);
+    }
+  });
+}
+
+function addTulip(center, axis, L, opts = {}) {
+  const fr = frame(center, axis);
+  const scale = opts.scale ?? 1.0;
+  const bloomExpand = (opts.bloomExpand ?? 0.12) * scale;
+  const palette = opts.palette || 'pink';
+  const base = rnd(0, TAU);
+  for (let ring = 0; ring < 2; ring++) {
+    for (let i = 0; i < 3; i++) {
+      const az = base + i * TAU / 3 + (ring ? TAU / 6 : 0) + rnd(-0.08, 0.08);
+      addPetal(fr, {
+        L: L * scale * (ring ? 0.88 : 0.96),
+        W: L * scale * (ring ? 0.27 : 0.31),
+        az,
+        phi0: ring ? 0.18 : 0.28,
+        a1: ring ? 0.42 : 0.56,
+        a2: ring ? 0.45 : 0.72,
+        tw: rnd(-0.18, 0.18),
+        bend: rnd(-0.05, 0.05),
+        k: 0.46,
+        ruf: 0.04,
+        fr: 8,
+        ph: rnd(0, TAU),
+      }, 'tulip', Math.round(4400 * scale), Math.round(130 * scale), bloomExpand * (ring ? 0.75 : 1.0), palette);
+    }
+  }
+}
+
+function addStamens(fr, L, palette = 'default') {
+  const base = rnd(0, TAU);
+  for (let i = 0; i < 7; i++) {
+    const pist = i === 6, a = pist ? rnd(0, TAU) : base + i * TAU / 6 + rnd(-.25, .25);
+    const len = L * (pist ? 0.78 : rnd(0.55, 0.68)), spread = pist ? 0.12 : rnd(0.28, 0.42);
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const at = t => { const r = spread * len * t * t, z = len * t * (1 - 0.15 * t); return [ca * r, sa * r, z]; };
+    for (let k = 0; k < 520; k++) {
+      const t = rand(), p = at(t), j = 0.007 * L;
+      const c = palette === 'iceBlue'
+        ? (pist ? [0.78, 0.94, 1.0] : mix3([0.66, 0.90, 1.0], [0.95, 0.99, 1.0], t))
+        : (pist ? [0.72, 0.8, 0.42] : mix3([0.80, 0.86, 0.36], [0.97, 0.80, 0.2], t));
+      const sh = rnd(0.7, 1.15);
+      put(PTS, fr.pt([p[0] + rnd(-j, j), p[1] + rnd(-j, j), p[2] + rnd(-j, j)]), c.map(x => Math.min(1, x * sh)), [0, 0, 0], rand(), 0);
+    }
+    const tip = at(1), t0 = at(0.96), ax = norm([tip[0] - t0[0], tip[1] - t0[1], tip[2] - t0[2]]);
+    const side = norm(cross(ax, [ca, sa, 0.3]));
+    for (let k = 0; k < (pist ? 160 : 420); k++) {
+      const s = rnd(-1, 1), th = rnd(0, TAU), rr = (pist ? 0.022 : 0.02) * L * Math.sqrt(1 - s * s);
+      const along = pist ? ax : side, o2 = cross(along, pist ? side : ax), hl = (pist ? 0.02 : 0.075) * L;
+      const p = [0, 1, 2].map(q => tip[q] + along[q] * s * hl + (o2[q] * Math.cos(th) + (pist ? side[q] : ax[q]) * Math.sin(th)) * rr);
+      const c = palette === 'iceBlue'
+        ? (pist ? [0.58, 0.84, 1.0] : mix3([0.48, 0.78, 0.98], [0.92, 0.98, 1.0], rand()))
+        : (pist ? [0.45, 0.5, 0.22] : mix3([0.55, 0.2, 0.05], [0.9, 0.5, 0.15], rand()));
+      put(PTS, fr.pt(p), c, [0, 0, 0], rand(), 0);
+    }
+  }
+}
+
+function addLily(center, axis, L, opts = {}) {
+  const fr = frame(center, axis), base = rnd(0, TAU);
+  const n = opts.n || 14000;
+  const bloomExpand = opts.bloomExpand ?? 0;
+  const palette = opts.palette || 'default';
+  for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
+    const az = base + i * TAU / 3 + (k ? TAU / 6 : 0) + rnd(-.12, .12);
+    addPetal(fr, petalOpts(L, az, k === 1), 'lily', k ? n : n * 0.8 | 0, 600, bloomExpand, palette);
+  }
+  addStamens(fr, L, palette);
+}
+
+function addLeaf(origin, axis, az, L) {
+  const fr = frame(origin, axis);
+  addPetal(fr, { L, W: L * 0.13, az, phi0: rnd(0.9, 1.3), a1: rnd(0.2, 0.6), a2: rnd(0, 0.5), tw: rnd(-.5, .5), bend: rnd(-.1, .1), k: 0.5, ruf: 0.05, fr: 9, ph: rnd(0, TAU) }, 'leaf', 6000, 140, 0);
+}
+
+function addStem(a, ctrl, b, rad, stemColor = [0.20, 0.44, 0.12], recordSurf = false) {
+  for (let i = 0; i < 4200; i++) {
+    const t = rand(), m = 1 - t, th = rnd(0, TAU);
+    const c = [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q]);
+    const n = [Math.cos(th), 0, Math.sin(th)];
+    const p = [c[0] + n[0] * rad, c[1], c[2] + n[2] * rad];
+    const sh = (0.28 + 0.78 * Math.max(0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2])) * rnd(0.82, 1.15);
+    put(PTS, p, [stemColor[0] * sh, stemColor[1] * sh, stemColor[2] * sh], [0, 0, 0], rand(), 0);
+    if (recordSurf && i % 40 === 0) surfSamples.push(p);
+  }
+}
+
+function addBouquetCover(apex, topY, bottomRadius, topRadius) {
+  const wrapPts = 9000;
+  for (let i = 0; i < wrapPts; i++) {
+    const v = clamp(Math.pow(rand(), 0.85), 0, 1);
+    const y = apex[1] + (topY - apex[1]) * v;
+    const ang = rnd(0, TAU);
+    const flare = Math.pow(v, 0.88);
+    const r = bottomRadius + (topRadius - bottomRadius) * flare;
+    const scallop = 1.0 + 0.06 * Math.sin(ang * 6.0) * v;
+    const depth = 0.56 + 0.36 * v;
+    const x = apex[0] + Math.cos(ang) * r * scallop;
+    const z = apex[2] + Math.sin(ang) * r * depth * scallop;
+    const n = norm([Math.cos(ang), 0.25, Math.sin(ang)]);
+    const diff = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+    const sh = (0.45 + 0.65 * diff) * rnd(0.85, 1.12);
+    let col = mix3(C.wrapDeep, C.wrapLight, v * 0.85 + 0.15 * Math.sin(ang * 3.0));
+    if (v > 0.91) col = mix3(col, C.wrapTrim, 0.72);
+    put(PTS, [x, y, z], col.map(q => Math.min(1, q * sh)), [Math.cos(ang) * 0.08, 0, Math.sin(ang) * 0.08], rand(), 0);
+    if (i % 45 === 0) surfSamples.push([x, y, z]);
+  }
+  for (let i = 0; i < 650; i++) {
+    const ang = (i / 650) * TAU + rnd(-0.02, 0.02);
+    const y = topY + rnd(-0.04, 0.04);
+    const r = topRadius * (1.0 + 0.06 * Math.sin(ang * 6.0));
+    const p1 = [apex[0] + Math.cos(ang) * r, y, apex[2] + Math.sin(ang) * r * 0.92];
+    const p2 = [apex[0] + Math.cos(ang + 0.04) * r, y + rnd(-0.03, 0.03), apex[2] + Math.sin(ang + 0.04) * r * 0.92];
+    put(CONN, p1, C.wrapTrim, [0, 0, 0], rand(), 0);
+    put(CONN, p2, C.wrapTrim, [0, 0, 0], rand(), 0);
+  }
+}
+
+function buildWhiteWebLines() {
+  const bins = new Map(), bh = 0.022;
+  surfSamples.forEach((p, i) => { const k = Math.floor(p[1] / bh); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(i); });
+  let made = 0, guard = 0;
+  while (made < 6000 && guard++ < 200000) {
+    const a = surfSamples[rand() * surfSamples.length | 0];
+    const row = bins.get(Math.floor(a[1] / bh) + (rand() * 3 | 0) - 1); if (!row) continue;
+    const b = surfSamples[row[rand() * row.length | 0]], dx = Math.abs(a[0] - b[0]);
+    if (dx < 0.25 || dx > 1.35) continue;
+    const z = Math.min(a[2], b[2]) - rnd(0.2, 0.5), g = rnd(0.32, 0.92);
+    const col = [g, g * 0.96, g * 0.95];
+    put(CONN, [a[0], a[1], z], col, [0, 0, 0], rand(), 0);
+    put(CONN, [b[0], b[1], z], col, [0, 0, 0], rand(), 0);
+    made++;
+  }
+}
+
+let B = null;
+function buf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
+
+function buildScene(mode = 'lily_bloom') {
+  _s = mode === 'mixed_bouquet' ? 20261210 : 20261229;
+  PTS = []; HAIR = []; CONN = []; SNOW = []; surfSamples = [];
+
+  const root = [0.12, -2.5, -0.35];
+
+  if (mode === 'lily_bloom') {
+    const F = [
+      { c: [-0.52, 0.80, 0.00], a: [-0.72, 0.28, 0.63], L: 1.15 },
+      { c: [0.52, 0.18, 0.28], a: [0.30, 0.02, 0.95], L: 1.20 },
+      { c: [-0.60, -0.85, 0.12], a: [-0.42, -0.5, 0.75], L: 1.18 },
+      { c: [0.68, -0.78, -0.05], a: [0.36, -0.45, 0.82], L: 1.05 },
+    ];
+    for (const f of F) {
+      const ax = norm(f.a), back = [f.c[0] - ax[0] * 0.7, f.c[1] - ax[1] * 0.7 - 0.3, f.c[2] - ax[2] * 0.7];
+      addStem(f.c, back, root, 0.033, [0.20, 0.44, 0.12], true);
+      addLily(f.c, f.a, f.L, { bloomExpand: 0.42, palette: 'default' });
+    }
+    addLeaf([0.05, 0.75, -0.3], [0.2, 0.9, 0.3], 0.3, 0.9);
+    addLeaf([0.1, -0.2, -0.3], [-0.1, 0.9, 0.3], 2.6, 0.85);
+    addLeaf([0.2, -0.5, -0.35], [0.5, 0.7, 0.3], 0.0, 0.95);
+    addLeaf([0.1, -1.4, -0.3], [-0.5, 0.6, 0.4], 3.3, 0.8);
+    buildWhiteWebLines();
+  } else {
+    const BOUQUET = [
+      { kind: 'lily', c: [-0.76, 0.88, 0.08], a: [-0.54, 0.30, 0.78], L: 1.04, palette: 'pink' },
+      { kind: 'tulip', c: [-0.04, 1.12, 0.14], a: [-0.04, 0.34, 0.94], L: 0.92, scale: 0.86, palette: 'pink' },
+      { kind: 'rose', c: [0.78, 0.80, 0.10], a: [0.56, 0.28, 0.78], L: 0.95, scale: 0.70, palette: 'coralRose' },
+      { kind: 'bud', c: [-1.06, 0.24, 0.14], a: [-0.68, 0.10, 0.72], L: 0.78, scale: 0.56, palette: 'lightRose' },
+      { kind: 'rose', c: [-0.78, -0.02, 0.22], a: [-0.52, 0.02, 0.85], L: 0.94, scale: 0.68, palette: 'rose' },
+      { kind: 'lily', c: [0.06, 0.24, 0.34], a: [0.04, 0.08, 0.99], L: 1.12, palette: 'gold' },
+      { kind: 'tulip', c: [0.88, -0.04, 0.22], a: [0.54, -0.04, 0.84], L: 0.90, scale: 0.84, palette: 'peach' },
+      { kind: 'bud', c: [1.10, 0.20, 0.12], a: [0.68, 0.08, 0.72], L: 0.76, scale: 0.54, palette: 'coralRose' },
+      { kind: 'tulip', c: [-0.62, -0.80, 0.16], a: [-0.36, -0.32, 0.87], L: 0.94, scale: 0.86, palette: 'peach' },
+      { kind: 'rose', c: [0.08, -0.76, 0.24], a: [0.02, -0.34, 0.94], L: 0.96, scale: 0.70, palette: 'lightRose' },
+      { kind: 'lily', c: [0.76, -0.72, 0.12], a: [0.44, -0.36, 0.82], L: 1.00, palette: 'iceBlue' },
+      { kind: 'bud', c: [-0.32, -1.04, 0.20], a: [-0.18, -0.45, 0.87], L: 0.74, scale: 0.52, palette: 'rose' },
+    ];
+    for (const item of BOUQUET) {
+      const ax = norm(item.a), back = [item.c[0] - ax[0] * 0.7, item.c[1] - ax[1] * 0.7 - 0.3, item.c[2] - ax[2] * 0.7];
+      addStem(item.c, back, root, 0.032, [0.24, 0.56, 0.22], true);
+      if (item.kind === 'lily') {
+        addLily(item.c, item.a, item.L, { bloomExpand: 0.36, palette: item.palette, n: 10500 });
+      } else if (item.kind === 'rose') {
+        addRoseBud(item.c, item.a, item.L, { bloomExpand: 0.08, scale: item.scale, palette: item.palette });
+      } else if (item.kind === 'bud') {
+        addRoseBud(item.c, item.a, item.L, { bloomExpand: 0.02, scale: item.scale, palette: item.palette, tight: true });
+      } else {
+        addTulip(item.c, item.a, item.L, { bloomExpand: 0.14, scale: item.scale, palette: item.palette });
+      }
+    }
+    addLeaf([0.05, 0.75, -0.3], [0.2, 0.9, 0.3], 0.3, 0.9);
+    addLeaf([0.1, -0.2, -0.3], [-0.1, 0.9, 0.3], 2.6, 0.85);
+    addLeaf([0.2, -0.5, -0.35], [0.5, 0.7, 0.3], 0.0, 0.95);
+    addLeaf([0.1, -1.4, -0.3], [-0.5, 0.6, 0.4], 3.3, 0.8);
+    addBouquetCover([0.12, -2.35, -0.35], -0.45, 0.14, 1.48);
+    buildWhiteWebLines();
+  }
+
+  for (let i = 0; i < 1400; i++) {
+    const seed = rand(), phase = rnd(0, TAU);
+    const x = rnd(-3.4, 3.4), y = rnd(-3.4, 3.8), z = rnd(-2.2, 2.2);
+    const speed = rnd(0.32, 0.95), sway = rnd(0.08, 0.28), size = rnd(1.8, 4.6);
+    put(SNOW, [x, y, z], [0.94, 0.97, 1.0], [speed, sway, size], seed, phase);
+  }
+
+  if (B) {
+    gl.deleteBuffer(B.pts.b); gl.deleteBuffer(B.hair.b); gl.deleteBuffer(B.conn.b); gl.deleteBuffer(B.snow.b);
+  }
+  B = { pts: buf(PTS), hair: buf(HAIR), conn: buf(CONN), snow: buf(SNOW) };
+}
+buildScene('lily_bloom');
+
+const VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uDarkBlue, uIceBlue, uRise, uOpen;
+varying vec4 vC;
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y*1.9 + t*0.55) + 0.6*sin(p.z*3.1 + p.x*1.3 + t*0.37),
+    sin(p.x*2.2 + t*0.47 + 1.7) + 0.6*sin(p.z*2.7 - t*0.41 + p.y*0.9),
+    sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
+}
+void main(){
+  float s = aSF.x, tip = aSF.y;
+  vec3 p = aPos;
+
+  float heightNorm = clamp((p.y + 2.5) / 4.2, 0.0, 1.0);
+  float riseCurve = smoothstep(0.0, 1.0, clamp(uRise * 1.25 - heightNorm * 0.25, 0.0, 1.0));
+  vec3 anchor = vec3(0.12, -2.5, -0.35);
+  vec3 radial = p - anchor;
+  radial.y = 0.0;
+  p.y = mix(-3.6, p.y, riseCurve);
+  p.xz = anchor.xz + radial.xz * mix(0.35, 1.0, smoothstep(0.2, 1.0, uRise));
+
+  if (tip < 0.5) {
+    p += aVec * smoothstep(0.15, 1.0, uOpen);
+  }
+
+  p += 0.045 * flow(p, uT);
+  p += 0.012 * flow(p*3.7 + 4.0, uT*1.9);
+  p += 0.0035 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+  p += tip * hv;
+  vec3 q = uR * p;
+  float w = 6.0 - q.z;
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.22)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_PointSize = uPs * 6.0 / w;
+
+  float pinkness = clamp((aCol.r - aCol.g * 0.85) * 2.4, 0.0, 1.0);
+  float mag = length(aCol);
+  vec3 darkBlue = vec3(mag * 0.05, mag * 0.22, min(1.0, mag * 0.92));
+  vec3 col = mix(aCol, darkBlue, pinkness * uDarkBlue);
+  vec3 lightLift = mix(col, vec3(min(1.0, col.r * 0.52 + 0.48), min(1.0, col.g * 0.62 + 0.42), min(1.0, col.b * 0.66 + 0.40)), 0.42);
+  col = mix(col, lightLift, uIceBlue);
+  vC = vec4(clamp(col, 0.0, 1.0), uAlpha * (1.0 - 0.45*tip));
+}`;
+const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+
+const SNOW_VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
+uniform float uT, uF, uAsp;
+varying float vAlpha;
+void main(){
+  float speed = aVec.x, sway = aVec.y, size = aVec.z;
+  float seed = aSF.x, phase = aSF.y;
+  float spanY = 7.2;
+  float y = mod(aPos.y - uT * speed + 3.4, spanY) - 3.4;
+  float x = aPos.x + sin(uT * (0.6 + seed * 0.9) + phase) * sway - uT * 0.06;
+  x = mod(x + 3.4, 6.8) - 3.4;
+  float z = aPos.z + cos(uT * 0.45 + phase * 1.3) * 0.14;
+  float w = 6.0 - z;
+  gl_Position = vec4(x * uF / uAsp, (y + 0.22) * uF, -z * 0.15 * w, w);
+  gl_PointSize = size * 6.0 / w;
+  vAlpha = (0.35 + 0.55 * seed) * smoothstep(3.8, 2.8, y) * smoothstep(-3.4, -2.5, y);
+}`;
+const SNOW_FS = `
+precision mediump float;
+varying float vAlpha;
+void main(){
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(d, d);
+  if (r2 > 1.0) discard;
+  float soft = smoothstep(1.0, 0.15, r2);
+  gl_FragColor = vec4(0.95, 0.98, 1.0, vAlpha * soft);
+}`;
+
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function makeProg(vs, fs, uniforms) {
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(p, n);
+  const U = {}; for (const n of uniforms) U[n] = gl.getUniformLocation(p, n);
+  return { p, loc, U };
+}
+const prog = makeProg(VS, FS, ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uDarkBlue', 'uIceBlue', 'uRise', 'uOpen']);
+const snowProg = makeProg(SNOW_VS, SNOW_FS, ['uT', 'uF', 'uAsp']);
+
+function bind(o, loc) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 44;
+  gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
+  gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
+  gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
+  gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+}
+
+const lockScreen = document.getElementById('lock-screen');
+const lockCard = document.getElementById('lock-card');
+const codeInput = document.getElementById('code-input');
+const lockError = document.getElementById('lock-error');
+const hud = document.getElementById('hud');
+const letterModal = document.getElementById('letter-modal');
+const letterFrame = document.getElementById('letter-frame');
+const letterBg = document.getElementById('letter-bg');
+const photoStatus = document.getElementById('photo-status');
+const photoPicker = document.getElementById('photo-picker');
+const letterPaper = document.getElementById('letter-paper');
+const letterTitle = document.getElementById('letter-title');
+const letterBody = document.getElementById('letter-body');
+
+let activeLetterKey = null;
+let currentSceneMode = 'lily_bloom';
+let targetDarkBlue = 0.0, currentDarkBlue = 0.0;
+let targetIceBlue = 0.0, currentIceBlue = 0.0;
+let riseProgress = 1.0, openProgress = 1.0, maxOpenProgress = 1.0, animatingScene = false;
+let unlockTimer = null;
+let cakeTimers = [];
+let cakeRevealProgress = 0;
+
+function clearCakeTimers() {
+  for (const id of cakeTimers) clearTimeout(id);
+  cakeTimers = [];
+}
+
+function startCakeSequence() {
+  clearCakeTimers();
+  cakeRevealProgress = 0;
+  cakeRoot.scale.setScalar(0.01);
+  cakeStage.classList.remove('ready');
+  cakeStage.classList.add('visible');
+
+  cakeTimers.push(setTimeout(() => {
+    cakeStage.classList.add('ready');
+  }, 1100));
+}
+
+function applySceneForKey(key) {
+  const isCake = key === 'RS1208';
+  cv.classList.toggle('visible', !isCake);
+  if (isCake) {
+    startCakeSequence();
+    return;
+  }
+
+  clearCakeTimers();
+  cakeStage.classList.remove('visible', 'ready');
+
+  const nextMode = key === 'RS1210' ? 'mixed_bouquet' : 'lily_bloom';
+  if (nextMode !== currentSceneMode) {
+    buildScene(nextMode);
+    currentSceneMode = nextMode;
+  }
+  targetDarkBlue = key === 'RS1210' ? 0.22 : 0.0;
+  targetIceBlue = 0.0;
+  if (key === '1229') {
+    riseProgress = 0.0;
+    openProgress = 0.0;
+    maxOpenProgress = 1.0;
+    animatingScene = true;
+  } else {
+    riseProgress = 0.25;
+    openProgress = 1.0;
+    maxOpenProgress = 1.0;
+    animatingScene = true;
+  }
+}
+
+function loadPhotoCandidates(candidates, label, index = 0) {
+  if (index >= candidates.length) {
+    photoStatus.textContent = `Could not load ${candidates[0]} (tried 4 .jpeg names). Pick the file below or check the folder.`;
+    photoStatus.classList.add('visible');
+    photoPicker.classList.add('visible');
+    return;
+  }
+  const candidate = candidates[index];
+  const probe = new Image();
+  probe.onload = () => {
+    letterBg.style.backgroundImage = `url("${candidate}")`;
+    photoStatus.classList.remove('visible');
+    photoStatus.textContent = '';
+    photoPicker.classList.remove('visible');
+  };
+  probe.onerror = () => loadPhotoCandidates(candidates, label, index + 1);
+  probe.src = `${candidate}?v=${Date.now()}`;
+}
+
+photoPicker.addEventListener('change', () => {
+  const file = photoPicker.files && photoPicker.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    letterBg.style.backgroundImage = `url("${reader.result}")`;
+    photoStatus.classList.remove('visible');
+    photoStatus.textContent = '';
+    photoPicker.classList.remove('visible');
+  };
+  reader.readAsDataURL(file);
+});
+
+function renderLetter(key) {
+  const data = LETTERS[key];
+  if (!data) return;
+  const is1208 = key === 'RS1208';
+  const is1210 = key === 'RS1210';
+  letterFrame.classList.toggle('photo-1208', is1208);
+  letterFrame.classList.toggle('photo-1210', is1210);
+  photoStatus.classList.remove('visible');
+  photoStatus.textContent = '';
+  photoPicker.classList.remove('visible');
+
+  if (is1208) {
+    loadPhotoCandidates(PHOTO_1208_CANDIDATES, 'RS1208', 0);
+  } else if (is1210) {
+    loadPhotoCandidates(PHOTO_1210_CANDIDATES, 'RS1210', 0);
+  } else {
+    letterBg.style.backgroundImage = '';
+  }
+
+  letterTitle.textContent = data.heading;
+  letterBody.innerHTML = data.paragraphs.map(p => `<p>${p}</p>`).join('');
+  letterPaper.scrollTop = 0;
+}
+
+function openLock() {
+  clearTimeout(unlockTimer);
+  clearCakeTimers();
+  fwActive = false;
+  sparks.length = 0;
+  activeLetterKey = null;
+  targetDarkBlue = 0.0;
+  targetIceBlue = 0.0;
+  riseProgress = 1.0;
+  openProgress = 1.0;
+  maxOpenProgress = 1.0;
+  animatingScene = false;
+  cv.classList.remove('visible');
+  cakeStage.classList.remove('visible', 'ready');
+  letterModal.classList.remove('open');
+  hud.classList.remove('visible');
+  setLockVisualState('locked');
+  lockError.textContent = '';
+  codeInput.value = '';
+  lockScreen.classList.add('open');
+  setTimeout(() => codeInput.focus(), 40);
+}
+
+function closeLock() {
+  clearTimeout(unlockTimer);
+  lockScreen.classList.remove('open', 'unlocked', 'error');
+  setLockVisualState('locked');
+}
+
+function openLetterModal(key) {
+  if (!key || !LETTERS[key]) return;
+  activeLetterKey = key;
+  renderLetter(key);
+  letterModal.classList.add('open');
+  if (key === 'RS1208') {
+    requestAnimationFrame(() => triggerLetterFireworks());
+  } else {
+    fwActive = false;
+    sparks.length = 0;
+  }
+}
+
+function triggerUnlockAnimation(key) {
+  lockError.textContent = '';
+  setLockVisualState('unlocking');
+  lockScreen.classList.add('unlocked');
+  document.getElementById('lock-status-text').textContent = 'Access Granted';
+  activeLetterKey = key;
+  unlockTimer = setTimeout(() => {
+    closeLock();
+    applySceneForKey(key);
+    hud.classList.add('visible');
+  }, 760);
+}
+
+lockCard.addEventListener('submit', e => {
+  e.preventDefault();
+  const key = resolveCodeKey(codeInput.value);
+  if (key) {
+    triggerUnlockAnimation(key);
+  } else {
+    setLockVisualState('error');
+    lockError.textContent = 'Incorrect code';
+    lockCard.classList.remove('shake');
+    void lockCard.offsetWidth;
+    lockCard.classList.add('shake');
+    codeInput.select();
+  }
+});
+
+lockScreen.addEventListener('click', e => { if (e.target === lockScreen) codeInput.focus(); });
+document.getElementById('open-letter').addEventListener('click', () => {
+  if (activeLetterKey) openLetterModal(activeLetterKey);
+});
+document.getElementById('finish-reading').addEventListener('click', openLock);
+letterModal.addEventListener('click', e => {
+  if (e.target === letterModal) {
+    letterModal.classList.remove('open');
+    fwActive = false;
+  }
+});
+document.getElementById('lock-again').addEventListener('click', openLock);
+
+cakeWrap.addEventListener('click', () => {
+  if (activeLetterKey === 'RS1208') openLetterModal('RS1208');
+});
+cakeWrap.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && activeLetterKey === 'RS1208') {
+    e.preventDefault();
+    openLetterModal('RS1208');
+  }
+});
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+  cakeCamera.aspect = W / Math.max(1, H);
+  cakeCamera.updateProjectionMatrix();
+  cakeRenderer.setSize(W, H);
+  resizeFireworks();
+}
+addEventListener('resize', resize); resize();
+
+const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener('pointermove', e => { mouse.tx = e.clientX / W * 2 - 1; mouse.ty = e.clientY / H * 2 - 1; });
+
+let downX = 0, downY = 0;
+cv.addEventListener('pointerdown', e => { downX = e.clientX; downY = e.clientY; });
+cv.addEventListener('pointerup', e => {
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 12 && activeLetterKey) {
+    openLetterModal(activeLetterKey);
+  }
+});
+
+let paused = false, t = 0, last = performance.now();
+addEventListener('keydown', e => {
+  if (e.key === ' ' && document.activeElement !== codeInput) { paused = !paused; e.preventDefault(); }
+  if (e.key === 'Escape') { letterModal.classList.remove('open'); fwActive = false; }
+});
+
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
+  lockAnimT += dt;
+  currentDarkBlue += (targetDarkBlue - currentDarkBlue) * Math.min(1, dt * 6);
+  currentIceBlue += (targetIceBlue - currentIceBlue) * Math.min(1, dt * 6);
+  if (animatingScene && cv.classList.contains('visible')) {
+    riseProgress = Math.min(1.0, riseProgress + dt * 0.28);
+    if (riseProgress > 0.35) {
+      openProgress = Math.min(maxOpenProgress, openProgress + dt * 0.22);
+    }
+    if (riseProgress >= 1.0 && openProgress >= maxOpenProgress) animatingScene = false;
+  }
+
+  vaultGroup.rotation.y = Math.sin(t * 0.85) * 0.34 + mouse.x * 0.35;
+  vaultGroup.rotation.x = Math.cos(t * 0.65) * 0.2 - mouse.y * 0.24;
+  coreCrystal.rotation.y += dt * (lockState === 'unlocking' ? 8.0 : 1.3);
+  coreCrystal.rotation.x += dt * 0.75;
+  coreCage.rotation.z -= dt * (lockState === 'unlocking' ? 6.0 : 1.1);
+
+  if (lockState === 'unlocking') {
+    const p = Math.min(1, lockAnimT / 0.68);
+    bezelGroup.rotation.z += dt * 5.2;
+    innerRing.rotation.z -= dt * 6.5;
+    bolts.forEach(b => {
+      const r = 0.96 + p * 0.68;
+      b.mesh.position.set(Math.cos(b.ang) * r, Math.sin(b.ang) * r, 0.34);
+    });
+    coreGroup.scale.setScalar(1 + p * 0.55);
+  } else {
+    bezelGroup.rotation.z += dt * 0.42;
+    innerRing.rotation.z -= dt * 0.85;
+    bolts.forEach(b => {
+      b.mesh.position.set(Math.cos(b.ang) * 0.96, Math.sin(b.ang) * 0.96, 0.34);
+    });
+    coreGroup.scale.setScalar(1 + Math.sin(t * 2.5) * 0.06);
+  }
+  if (lockScreen.classList.contains('open')) {
+    lockRenderer.render(lockScene, lockCamera);
+  }
+
+  if (cakeStage.classList.contains('visible')) {
+    cakeRevealProgress = Math.min(1, cakeRevealProgress + dt * 1.15);
+    const ease = 1 - Math.pow(1 - cakeRevealProgress, 3);
+    cakeRoot.scale.setScalar(0.01 + ease * 0.99);
+
+    cakeRoot.rotation.y = t * 0.32 + mouse.x * 0.38;
+    cakeRoot.rotation.x = mouse.y * 0.08;
+    cakeRoot.position.y = Math.sin(t * 1.4) * 0.05;
+
+    flames.forEach(f => {
+      const flicker = Math.sin(t * 14 + f.phase) * 0.14 + Math.cos(t * 9 + f.phase * 1.7) * 0.08;
+      f.mesh.scale.set(1 + flicker * 0.35, 1 + flicker, 1 + flicker * 0.35);
+      f.mesh.rotation.z = flicker * 0.45;
+    });
+    candleLight.intensity = 2.1 + Math.sin(t * 11) * 0.35;
+
+    cakeRenderer.render(cakeScene, cakeCamera);
+  }
+
+  stepFireworks();
+
+  mouse.x += (mouse.tx - mouse.x) * 0.05; mouse.y += (mouse.ty - mouse.y) * 0.05;
+  const ay = Math.sin(t * 0.23) * 0.10 + mouse.x * 0.28, ax = Math.sin(t * 0.17 + 1) * 0.04 + mouse.y * 0.16;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+  const asp = cv.width / Math.max(1, cv.height);
+  const fov = Math.min(6 / 2.0, 6 * asp / 1.8);
+
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (cv.classList.contains('visible')) {
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+
+    gl.useProgram(prog.p);
+    gl.uniformMatrix3fv(prog.U.uR, false, R);
+    gl.uniform1f(prog.U.uT, t); gl.uniform1f(prog.U.uAsp, asp);
+    gl.uniform1f(prog.U.uF, fov);
+    gl.uniform1f(prog.U.uPs, Math.max(1.9, Math.min(cv.height, cv.width * 1.2) / 900 * 3.0));
+    gl.uniform1f(prog.U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+    gl.uniform1f(prog.U.uDarkBlue, currentDarkBlue);
+    gl.uniform1f(prog.U.uIceBlue, currentIceBlue);
+    gl.uniform1f(prog.U.uRise, riseProgress);
+    gl.uniform1f(prog.U.uOpen, openProgress);
+
+    gl.disable(gl.BLEND); gl.depthMask(true);
+    gl.uniform1f(prog.U.uAlpha, 1); gl.uniform1f(prog.U.uBias, 0);
+    bind(B.pts, prog.loc); gl.drawArrays(gl.POINTS, 0, B.pts.n);
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    if (B.conn.n > 0) {
+      gl.uniform1f(prog.U.uAlpha, 0.2);
+      bind(B.conn, prog.loc); gl.drawArrays(gl.LINES, 0, B.conn.n);
+    }
+    if (B.hair.n > 0) {
+      gl.uniform1f(prog.U.uAlpha, 0.7); gl.uniform1f(prog.U.uBias, 0.004);
+      bind(B.hair, prog.loc); gl.drawArrays(gl.LINES, 0, B.hair.n);
+    }
+
+    gl.useProgram(snowProg.p);
+    gl.uniform1f(snowProg.U.uT, t); gl.uniform1f(snowProg.U.uAsp, asp); gl.uniform1f(snowProg.U.uF, fov);
+    bind(B.snow, snowProg.loc); gl.drawArrays(gl.POINTS, 0, B.snow.n);
+  }
+
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+
+openLock();
+</script>
+</body>
+</html>
